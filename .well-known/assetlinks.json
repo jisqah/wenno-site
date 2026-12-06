@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.wenno.app",
+      "sha256_cert_fingerprints": [
+        "70:A7:3A:FB:2A:C9:B9:FB:15:BD:3B:8A:99:E2:D5:1B:67:1C:BF:DA:CA:0F:5C:F2:A9:75:C2:22:CC:0E:E8:B9",
+        "2A:2F:1E:54:87:FB:58:F1:39:C4:65:6E:86:10:77:98:67:D9:2E:FA:69:C0:42:C5:6A:9E:6A:0F:46:AB:29:68"
+      ]
+    }
+  }
+]
