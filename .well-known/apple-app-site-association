@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TCKH4HL7G8.com.wenno.app"],
+        "components": [
+          { "/": "/l/*", "comment": "Partage de lieux" },
+          { "/": "/l", "comment": "Partage de lieux" }
+        ]
+      }
+    ]
+  }
+}

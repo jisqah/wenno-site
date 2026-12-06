@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Wenno</title>
+<meta name="description" content="Un lieu partagé avec toi sur Wenno.">
+<meta property="og:title" content="Wenno">
+<meta property="og:description" content="Un lieu partagé avec toi sur Wenno.">
+<meta property="og:image" content="https://wenno.app/assets/wenno_logo_blanc.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wenno">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Wenno">
+<meta name="twitter:description" content="Un lieu partagé avec toi sur Wenno.">
+<meta name="twitter:image" content="https://wenno.app/assets/wenno_logo_blanc.png">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@100;200;300;400&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0a0a0a;
+    --white: #ffffff;
+    --gold-border: rgba(212,175,55,0.3);
+    --border-dark: rgba(255,255,255,0.12);
+    --text-dim: rgba(255,255,255,0.55);
+    --text-dimmer: rgba(255,255,255,0.35);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: 'Jost', sans-serif;
+    background: var(--black);
+    color: var(--white);
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex; justify-content: center;
+    padding: 40px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  main { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .logo { height: 24px; width: auto; margin-bottom: 40px; }
+  [hidden] { display: none !important; }
+
+  h1 {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 200;
+    font-size: clamp(24px, 6.5vw, 32px); line-height: 1.25;
+    margin-bottom: 28px; overflow-wrap: anywhere;
+  }
+
+  .card {
+    width: 100%;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--gold-border);
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 28px;
+    text-align: left;
+  }
+  .card-media { width: 100%; aspect-ratio: 4 / 3; background: #141414; position: relative; }
+  .card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-placeholder {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 40%, rgba(212,175,55,0.12), transparent 65%), #141414;
+  }
+  .card-placeholder svg { width: 44px; height: 44px; stroke: rgba(212,175,55,0.6); fill: none; stroke-width: 1.2; }
+  .card-body { padding: 20px 22px 22px; }
+  .card-name {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: 21px; line-height: 1.3; margin-bottom: 8px; overflow-wrap: anywhere;
+  }
+  .card-address, .card-city {
+    font-weight: 300; font-size: 14px; line-height: 1.6; color: var(--text-dim); overflow-wrap: anywhere;
+  }
+  .card-city { color: var(--text-dimmer); letter-spacing: 0.04em; }
+
+  .lead {
+    font-weight: 300; font-size: 15px; line-height: 1.75; color: var(--text-dim);
+    margin-bottom: 28px;
+  }
+  .lead-next { color: var(--white); }
+
+  .buttons { width: 100%; display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .btn {
+    display: block; padding: 17px 24px;
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+    text-decoration: none; border-radius: 60px;
+    border: 1px solid rgba(255,255,255,0.35); color: var(--white);
+    transition: background 0.25s, color 0.25s, transform 0.2s;
+  }
+  .btn:first-child { background: var(--white); color: var(--black); border-color: var(--white); }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:focus-visible, .open-link:focus-visible { outline: 2px solid rgba(212,175,55,0.8); outline-offset: 3px; }
+
+  .open-link {
+    font-weight: 300; font-size: 14px; color: var(--text-dim);
+    text-decoration: underline; text-underline-offset: 4px;
+    text-decoration-color: var(--gold-border);
+  }
+
+  .loading { color: var(--text-dimmer); font-weight: 300; font-size: 14px; margin-top: 40px; }
+
+  @media (min-width: 600px) {
+    body { padding-top: 72px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <img src="/assets/wenno_logo_blanc.png" alt="wenno" class="logo">
+
+  <p class="loading" id="state-loading">…</p>
+
+  <section id="state-place" hidden>
+    <h1 id="place-title"></h1>
+    <div class="card">
+      <div class="card-media">
+        <div class="card-placeholder" id="place-placeholder" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        </div>
+        <img id="place-image" alt="" hidden>
+      </div>
+      <div class="card-body">
+        <p class="card-name" id="place-name"></p>
+        <p class="card-address" id="place-address" hidden></p>
+        <p class="card-city" id="place-city" hidden></p>
+      </div>
+    </div>
+    <p class="lead" id="place-lead"></p>
+    <p class="lead lead-next" id="place-next"></p>
+  </section>
+
+  <section id="state-invalid" hidden>
+    <h1 id="invalid-title"></h1>
+  </section>
+
+  <div class="buttons" id="store-buttons" hidden>
+    <a class="btn" id="btn-ios" href="https://apps.apple.com/app/id6764069354"></a>
+    <a class="btn" id="btn-android" href="https://play.google.com/store/apps/details?id=com.wenno.app"></a>
+  </div>
+
+  <a class="open-link" id="open-app" hidden></a>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // Cle publique (publishable), la meme que pro/index.html. Envoyee seulement
+  // dans l'en-tete apikey : get_place_share est accessible au role anon.
+  var SUPABASE_URL = 'https://tefngqjhyjyqpvvarubk.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_uzc_pZM7fiRBp5RXFz4m1Q_qbt-lNRS';
+
+  var lang = (navigator.language || '').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en';
+  var T = {
+    fr: {
+      title: function (u) { return '@' + u + " t'a partagé ce lieu"; },
+      titleAnon: "On t'a partagé ce lieu",
+      lead: "Découvre-le sur Wenno, l'app pour découvrir les lieux recommandés par des personnes qui partagent tes goûts.",
+      next: "Télécharge Wenno, crée ton compte, puis rouvre ce lien : le lieu t'attendra dans l'app.",
+      ios: "Télécharger sur l'App Store",
+      android: 'Télécharger sur Google Play',
+      open: "J'ai déjà Wenno : ouvrir le lieu",
+      invalid: "Ce lien n'est plus valide"
+    },
+    en: {
+      title: function (u) { return '@' + u + ' shared this place with you'; },
+      titleAnon: 'A place was shared with you',
+      lead: 'Discover it on Wenno, the app to discover places recommended by people who share your taste.',
+      next: 'Download Wenno, create your account, then open this link again: the place will be waiting for you in the app.',
+      ios: 'Download on the App Store',
+      android: 'Get it on Google Play',
+      open: 'I already have Wenno: open the place',
+      invalid: 'This link is no longer valid'
+    }
+  }[lang];
+
+  document.documentElement.lang = lang;
+
+  function $(id) { return document.getElementById(id); }
+  function setText(id, value) { $(id).textContent = value; }
+  function show(id) { $(id).hidden = false; }
+  function hide(id) { $(id).hidden = true; }
+
+  // Boutons des stores : celui de l'appareil detecte en premier, sans redirection.
+  var ua = navigator.userAgent || '';
+  var isAndroid = /Android/i.test(ua);
+  setText('btn-ios', T.ios);
+  setText('btn-android', T.android);
+  if (isAndroid) {
+    $('store-buttons').insertBefore($('btn-android'), $('btn-ios'));
+  }
+
+  function showInvalid() {
+    hide('state-loading');
+    hide('state-place');
+    hide('open-app');
+    setText('invalid-title', T.invalid);
+    show('state-invalid');
+    show('store-buttons');
+  }
+
+  function showPlace(code, place) {
+    var username = typeof place.sender_username === 'string' ? place.sender_username.trim() : '';
+    setText('place-title', username ? T.title(username) : T.titleAnon);
+    setText('place-name', place.place_name || '');
+
+    if (place.address) { setText('place-address', place.address); show('place-address'); }
+    if (place.city_name && place.city_name !== 'Inconnu') { setText('place-city', place.city_name); show('place-city'); }
+
+    var url = typeof place.image_url === 'string' ? place.image_url : '';
+    if (url.indexOf('https://') === 0) {
+      var img = $('place-image');
+      img.onload = function () { hide('place-placeholder'); img.hidden = false; };
+      img.onerror = function () { img.hidden = true; show('place-placeholder'); };
+      img.src = url;
+    }
+
+    setText('place-lead', T.lead);
+    setText('place-next', T.next);
+
+    var open = $('open-app');
+    open.href = 'wenno://l?c=' + encodeURIComponent(code);
+    setText('open-app', T.open);
+
+    hide('state-loading');
+    show('state-place');
+    show('store-buttons');
+    show('open-app');
+  }
+
+  var code = new URLSearchParams(window.location.search).get('c') || '';
+  if (!/^[A-Za-z0-9]{6,32}$/.test(code)) {
+    showInvalid();
+    return;
+  }
+
+  fetch(SUPABASE_URL + '/rest/v1/rpc/get_place_share', {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ p_code: code })
+  })
+    .then(function (res) {
+      if (!res.ok) throw new Error('http_' + res.status);
+      return res.json();
+    })
+    .then(function (rows) {
+      if (!Array.isArray(rows) || rows.length === 0 || !rows[0] || !rows[0].place_name) {
+        showInvalid();
+        return;
+      }
+      showPlace(code, rows[0]);
+    })
+    .catch(function () { showInvalid(); });
+})();
+</script>
+</body>
+</html>
