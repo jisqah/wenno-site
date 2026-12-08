@@ -993,6 +993,8 @@
               <label for="f-event_notify_date" data-i18n="eventNotifyLabel">Notification mobile pour vos abonnés :</label>
               <input type="datetime-local" id="f-event_notify_date">
               <p class="field-hint" data-i18n="eventNotifyHint">Optionnel : programmez l'envoi d'une notification push aux utilisateurs ayant ce lieu en favori.</p>
+              <p class="field-hint" data-i18n="eventNotifyRule">Une seule notification par événement, et au maximum une tous les 7 jours.</p>
+              <p class="field-hint" id="eventNotifyAvailability" style="display:none;"></p>
               <p class="field-hint" id="eventNotifySentStatus" style="display:none;"></p>
             </div>
           </div>
@@ -1220,6 +1222,13 @@
       eventNotifyLabel: 'Notification mobile pour vos abonnés :',
       eventNotifyHint: "Optionnel : programmez l'envoi d'une notification push aux utilisateurs ayant ce lieu en favori.",
       eventNotifyAlreadySent: 'Déjà envoyée le {date}.',
+      eventNotifyRule: 'Une seule notification par événement, et au maximum une tous les 7 jours.',
+      eventNotifyNextPossible: 'Prochaine notification possible le {date}.',
+      eventNotifyEventAlreadyNotified: 'Cet événement a déjà été notifié à vos abonnés.',
+      eventNotifyErrorCooldown: 'Une notification a déjà été envoyée il y a moins de 7 jours. Prochaine notification possible le {date}.',
+      eventNotifyErrorAlreadyNotified: "Cet événement a déjà été notifié à vos abonnés. Pour annoncer un nouvel événement, modifiez d'abord son titre ou sa date de début.",
+      eventNotifyErrorPast: 'Cette date est déjà passée. Choisissez une date à venir.',
+      eventNotifyErrorGeneric: "La date de notification n'a pas pu être enregistrée.",
       eventPhotoUploading: 'Envoi en cours…',
       eventPhotoUploadFailed: "Échec de l'envoi, réessayez.",
       eventPhotoTooBig: 'Cette photo dépasse 5 Mo. Choisissez un fichier plus léger.',
@@ -1352,6 +1361,13 @@
       eventNotifyLabel: 'Mobile notification for your followers:',
       eventNotifyHint: 'Optional: schedule a push notification to users who have this place as a favorite.',
       eventNotifyAlreadySent: 'Already sent on {date}.',
+      eventNotifyRule: 'One notification per event, and at most one every 7 days.',
+      eventNotifyNextPossible: 'Next notification possible on {date}.',
+      eventNotifyEventAlreadyNotified: 'Your followers have already been notified about this event.',
+      eventNotifyErrorCooldown: 'A notification was already sent less than 7 days ago. Next notification possible on {date}.',
+      eventNotifyErrorAlreadyNotified: 'Your followers have already been notified about this event. To announce a new event, first change its title or start date.',
+      eventNotifyErrorPast: 'This date has already passed. Please choose an upcoming date.',
+      eventNotifyErrorGeneric: "The notification date couldn't be saved.",
       eventPhotoUploading: 'Uploading…',
       eventPhotoUploadFailed: 'Upload failed, try again.',
       eventPhotoTooBig: 'This photo is over 5 MB. Please choose a smaller file.',
@@ -1517,6 +1533,11 @@
   var profile = null;       // ligne pro_profiles courante
   var cityLabel = '';       // nom de ville resolu
   var saveTimer = null;
+  // Dernieres valeurs de notification enregistrees en base : si une
+  // sauvegarde est refusee par le trigger (migration 105), le champ revient a
+  // ces valeurs, sinon chaque sauvegarde automatique suivante (description,
+  // horaires...) renverrait la date refusee et serait bloquee a son tour.
+  var savedNotify = { date: null, sentAt: null };
   var hoursOpen = false;    // etat ouvert/ferme de l'accordeon Horaires, persiste entre les re-rendus
   // Labels traduits via t(HOURS_DAY_I18N_KEY[key]) plutot qu'en dur ici, pour
   // rester reactifs a un changement de langue (cf. setLang).
@@ -1674,6 +1695,7 @@
   // ---- Ouverture de l'editeur ------------------------------------------------
   function openEditor(p) {
     profile = p;
+    savedNotify = { date: p.event_notify_date || null, sentAt: p.event_notify_sent_at || null };
     resolveCityLabel(p.city_id, function (label) {
       cityLabel = label;
       fillForm();
@@ -1780,6 +1802,16 @@
       profile.event_notify_date = null;
       scheduleSave();
       renderEventNotifySentStatus();
+      return;
+    }
+
+    // Memes regles que le trigger (migration 105), verifiees tout de suite
+    // pour refuser avant meme la confirmation. La base reste l'autorite :
+    // un refus a la sauvegarde est aussi gere (cf. doSave).
+    var refusal = checkEventNotifyDate(new Date(newValue));
+    if (refusal) {
+      window.alert(refusal);
+      e.target.value = toDatetimeLocalValue(profile.event_notify_date);
       return;
     }
 
@@ -2229,12 +2261,87 @@
     return formatDateParts(day, month, year, hour, minute);
   }
 
+  // ---- Regles de notification (miroir du trigger, migration 105) ----------
+  // Empreinte d'un evenement : meme calcul que public.pro_event_key en base
+  // (titre en minuscules sans espaces de bord, puis date de debut en
+  // secondes Unix).
+  function proEventKey(title, startIso) {
+    var start = startIso ? Math.floor(new Date(startIso).getTime() / 1000) : '';
+    return String(title || '').trim().toLowerCase() + '|' + start;
+  }
+
+  var EVENT_NOTIFY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+  var EVENT_NOTIFY_PAST_TOLERANCE_MS = 5 * 60 * 1000;
+
+  // Date a partir de laquelle une nouvelle notification est possible, ou
+  // null si le delai de 7 jours est deja ecoule.
+  function eventNotifyNextAllowedDate() {
+    if (!profile || !profile.event_last_notified_at) return null;
+    var next = new Date(new Date(profile.event_last_notified_at).getTime() + EVENT_NOTIFY_COOLDOWN_MS);
+    return next > new Date() ? next : null;
+  }
+
+  function isCurrentEventAlreadyNotified() {
+    return !!(profile && profile.event_notified_key)
+      && proEventKey(profile.event_title, profile.event_start_date) === profile.event_notified_key;
+  }
+
+  // Message de refus pour une nouvelle date, ou null si elle est acceptable.
+  function checkEventNotifyDate(date) {
+    if (date.getTime() < Date.now() - EVENT_NOTIFY_PAST_TOLERANCE_MS) {
+      return t('eventNotifyErrorPast');
+    }
+    if (profile.event_last_notified_at) {
+      var next = new Date(new Date(profile.event_last_notified_at).getTime() + EVENT_NOTIFY_COOLDOWN_MS);
+      if (date < next) {
+        return t('eventNotifyErrorCooldown', { date: formatEventStartDate(next.toISOString(), profile.timezone) });
+      }
+    }
+    if (isCurrentEventAlreadyNotified()) {
+      return t('eventNotifyErrorAlreadyNotified');
+    }
+    return null;
+  }
+
+  // Traduit un refus du trigger (message d'erreur Postgres) en message
+  // lisible, ou null si l'erreur ne concerne pas la notification.
+  function eventNotifyErrorMessage(message) {
+    var cooldown = /event_notify_cooldown:(\S+)/.exec(message);
+    if (cooldown) {
+      return t('eventNotifyErrorCooldown', { date: formatEventStartDate(cooldown[1], profile.timezone) });
+    }
+    if (message.indexOf('event_already_notified') !== -1) return t('eventNotifyErrorAlreadyNotified');
+    if (message.indexOf('event_notify_date_past') !== -1) return t('eventNotifyErrorPast');
+    if (message.indexOf('event_notify_protected_field') !== -1
+        || message.indexOf('event_notify_sent_at_forbidden') !== -1) {
+      return t('eventNotifyErrorGeneric');
+    }
+    return null;
+  }
+
+  function renderEventNotifyAvailability() {
+    var el = document.getElementById('eventNotifyAvailability');
+    if (!el || !profile) return;
+    var next = eventNotifyNextAllowedDate();
+    if (isCurrentEventAlreadyNotified()) {
+      el.textContent = t('eventNotifyEventAlreadyNotified');
+      el.style.display = '';
+    } else if (next) {
+      el.textContent = t('eventNotifyNextPossible', { date: formatEventStartDate(next.toISOString(), profile.timezone) });
+      el.style.display = '';
+    } else {
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  }
+
   // Indication discrete si la notification a deja ete traitee par le job
   // planifie (event_notify_sent_at, migration 068) — le champ reste
   // modifiable (une reprogrammation reinitialise ce statut, cf. listener
   // f-event_notify_date), ce texte evite juste toute confusion sur l'etat
   // actuel.
   function renderEventNotifySentStatus() {
+    renderEventNotifyAvailability();
     var el = document.getElementById('eventNotifySentStatus');
     if (profile.event_notify_sent_at) {
       el.textContent = t('eventNotifyAlreadySent', { date: formatEventStartDate(profile.event_notify_sent_at, profile.timezone) });
@@ -2704,12 +2811,14 @@
   }
 
   function scheduleSave() {
+    renderEventNotifySentStatus();
     setSaveStatus('saving');
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(doSave, 1500);
   }
 
   function doSave() {
+    var sentNotify = { date: profile.event_notify_date || null, sentAt: profile.event_notify_sent_at || null };
     sb.from('pro_profiles')
       .update({
         description: profile.description,
@@ -2745,8 +2854,25 @@
       })
       .eq('id', profile.id)
       .then(function (res) {
-        setSaveStatus(res.error ? 'error' : 'saved');
-        if (res.error) console.error('[pro] save error', res.error);
+        if (!res.error) {
+          savedNotify = sentNotify;
+          setSaveStatus('saved');
+          return;
+        }
+        console.error('[pro] save error', res.error);
+        var notifyMessage = eventNotifyErrorMessage(res.error.message || '');
+        if (notifyMessage) {
+          // Refus du trigger : le champ revient a sa derniere valeur
+          // enregistree, puis on relance la sauvegarde des autres champs
+          // modifies entre-temps (qui n'ont pas ete enregistres).
+          profile.event_notify_date = savedNotify.date;
+          profile.event_notify_sent_at = savedNotify.sentAt;
+          document.getElementById('f-event_notify_date').value = toDatetimeLocalValue(savedNotify.date);
+          window.alert(notifyMessage);
+          scheduleSave();
+          return;
+        }
+        setSaveStatus('error');
       });
   }
 
